@@ -1,0 +1,265 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" />
+<title>FIVE WORLDS · 빛과 소리</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,200..500;1,9..144,300&family=Space+Mono:wght@400&display=swap" rel="stylesheet">
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+html,body{height:100%;overflow-x:hidden;background:#01020a}
+body{min-height:680vh;font-family:'Fraunces',serif;color:#eef2ff}
+#sky{position:fixed;inset:0;width:100vw;height:100vh;z-index:0;display:block;background:#01020a}
+.vig{position:fixed;inset:0;z-index:1;pointer-events:none;
+  background:radial-gradient(ellipse 115% 90% at 50% 50%,transparent 54%,rgba(1,2,10,.45) 88%,rgba(1,2,10,.94) 100%)}
+.stage{position:fixed;inset:0;z-index:3;display:flex;align-items:center;justify-content:center;text-align:center;padding:0 8vw;pointer-events:none}
+.scene{position:absolute;opacity:0;transform:translateY(34px);transition:opacity .8s ease,transform 1s cubic-bezier(.2,.8,.2,1)}
+.scene.on{opacity:1;transform:none}
+.kick{font-family:'Space Mono',monospace;font-size:12px;letter-spacing:.48em;text-transform:uppercase;margin-bottom:22px;text-shadow:0 0 24px currentColor}
+h1{font-weight:200;font-size:clamp(44px,11vw,158px);line-height:.94;letter-spacing:-.045em;text-shadow:0 0 60px rgba(0,0,0,.6)}
+h1 em{font-style:italic;font-weight:400}
+.sub{margin-top:24px;font-family:'Space Mono',monospace;font-size:12px;letter-spacing:.24em;text-transform:uppercase;color:rgba(195,208,255,.75)}
+.top{position:fixed;top:22px;left:0;right:0;z-index:6;display:flex;justify-content:space-between;align-items:center;padding:0 clamp(20px,4vw,46px)}
+.warp{font-family:'Space Mono',monospace;font-size:11px;letter-spacing:.28em;text-transform:uppercase;color:rgba(160,190,255,.5);transition:color .3s}
+.warp.on{color:#bcd2ff;text-shadow:0 0 14px rgba(140,180,255,.8)}
+.sndbtn{pointer-events:auto;cursor:pointer;border:1px solid rgba(190,210,255,.3);background:rgba(190,210,255,.05);
+  color:rgba(210,225,255,.8);font-family:'Space Mono',monospace;font-size:11px;letter-spacing:.16em;text-transform:uppercase;
+  padding:9px 16px;border-radius:100px;transition:.3s}
+.sndbtn:hover{color:#fff;border-color:#9fc4ff}
+.sndbtn.on{color:#01020a;background:#bcd2ff;border-color:#bcd2ff;box-shadow:0 0 18px rgba(160,200,255,.6)}
+.cue{position:fixed;left:0;right:0;bottom:30px;z-index:4;text-align:center;font-family:'Space Mono',monospace;
+  font-size:11px;letter-spacing:.34em;text-transform:uppercase;color:rgba(150,180,255,.55);animation:b 2.8s ease-in-out infinite}
+@keyframes b{0%,100%{opacity:.3}50%{opacity:.85}}
+.dots{position:fixed;right:26px;top:50%;transform:translateY(-50%);z-index:5;display:flex;flex-direction:column;gap:11px}
+.dots i{width:7px;height:7px;border-radius:50%;background:rgba(200,210,255,.25);transition:.4s;display:block}
+.dots i.on{background:#fff;box-shadow:0 0 12px #fff;transform:scale(1.3)}
+.prog{position:fixed;left:0;right:0;bottom:0;height:2px;z-index:5;background:rgba(150,180,255,.12)}
+.prog i{display:block;height:100%;width:0;background:linear-gradient(90deg,#6fa8ff,#ff9ad0,#c9b8ff)}
+@media(prefers-reduced-motion:reduce){.cue{animation:none}}
+</style>
+</head>
+<body>
+<canvas id="sky"></canvas>
+<div class="vig"></div>
+
+<div class="top">
+  <span class="warp" id="warp">Warp · idle</span>
+  <button class="sndbtn" id="snd">Sound · Off</button>
+</div>
+<div class="stage" id="stage">
+  <div class="scene" data-i="0" style="color:#9fc4ff"><div class="kick">I · River</div><h1>은하수의 <em>강.</em></h1><div class="sub">Drift through the blue stream</div></div>
+  <div class="scene" data-i="1" style="color:#ffcf9a"><div class="kick">II · Cluster</div><h1>황금 <em>성단.</em></h1><div class="sub">A dense warm sphere</div></div>
+  <div class="scene" data-i="2" style="color:#c9b8ff"><div class="kick">III · Spiral</div><h1>보라빛 <em>나선.</em></h1><div class="sub">A slow turning galaxy</div></div>
+  <div class="scene" data-i="3" style="color:#7dffd0"><div class="kick">IV · Reef</div><h1>에메랄드 <em>성운.</em></h1><div class="sub">Scattered emerald drift</div></div>
+  <div class="scene" data-i="4" style="color:#ff9ad0"><div class="kick">V · Heart</div><h1>장미빛 <em>심장.</em></h1><div class="sub">A pulsing rose core</div></div>
+</div>
+<div class="cue" id="cue">Scroll fast to warp · slow to arrive · tap Sound ↗</div>
+<div class="dots" id="dots"></div>
+<div class="prog"><i id="pbar"></i></div>
+
+<script>
+(function(){
+  const reduce=matchMedia('(prefers-reduced-motion:reduce)').matches;
+  const cv=document.getElementById('sky'), ctx=cv.getContext('2d');
+  let w,h,dpr,cx,cy;
+  function size(){dpr=Math.min(devicePixelRatio||1,2);w=innerWidth;h=innerHeight;
+    cv.width=w*dpr;cv.height=h*dpr;cv.style.width=w+'px';cv.style.height=h+'px';
+    ctx.setTransform(dpr,0,0,dpr,0,0);cx=w/2;cy=h/2;ctx.fillStyle='#01020a';ctx.fillRect(0,0,w,h);}
+  size();addEventListener('resize',()=>{size();build();});
+
+  function glow(c){const s=document.createElement('canvas');s.width=s.height=48;const x=s.getContext('2d');
+    const g=x.createRadialGradient(24,24,0,24,24,24);g.addColorStop(0,'#fff');g.addColorStop(.3,c);g.addColorStop(1,'rgba(0,0,0,0)');
+    x.fillStyle=g;x.beginPath();x.arc(24,24,24,0,7);x.fill();return s;}
+  const pal=cols=>cols.map(glow);
+
+  // each world also carries a CHORD (Hz) + a base filter tone for its unique timbre
+  const WORLDS=[
+    {col:'#9fc4ff', streak:'rgba(170,205,255,', wx:-1700, wy:-260, wz:0,    shape:'river',  motion:'flow',   neb:[80,140,255],
+      pal:pal(['rgba(190,215,255,.95)','rgba(150,190,255,.9)','rgba(120,225,255,.9)','rgba(255,255,255,.95)']),
+      chord:[110,164.81,220], wave:'sine',     cutoff:700},
+    {col:'#ffcf9a', streak:'rgba(255,205,150,', wx: 1500, wy: 200, wz:2200, shape:'ball',   motion:'orbit',  neb:[255,150,70],
+      pal:pal(['rgba(255,225,170,.95)','rgba(255,180,110,.9)','rgba(255,140,90,.9)','rgba(255,245,220,.95)']),
+      chord:[130.81,164.81,196], wave:'triangle', cutoff:1100},
+    {col:'#c9b8ff', streak:'rgba(200,180,255,', wx:-1300, wy: 320, wz:4400, shape:'spiral', motion:'spin',   neb:[140,105,255],
+      pal:pal(['rgba(200,180,255,.92)','rgba(160,140,255,.9)','rgba(220,160,255,.9)','rgba(255,255,255,.9)']),
+      chord:[98,146.83,185], wave:'sawtooth', cutoff:600},
+    {col:'#7dffd0', streak:'rgba(150,255,220,', wx: 1700, wy:-300, wz:6600, shape:'cloud',  motion:'jitter', neb:[60,215,180],
+      pal:pal(['rgba(125,255,208,.9)','rgba(90,230,180,.9)','rgba(180,255,230,.9)','rgba(120,255,255,.85)']),
+      chord:[146.83,220,293.66], wave:'sine',  cutoff:1500},
+    {col:'#ff9ad0', streak:'rgba(255,170,210,', wx:-200,  wy:-80,  wz:8800, shape:'heart',  motion:'pulse',  neb:[255,100,165],
+      pal:pal(['rgba(255,154,208,.95)','rgba(255,110,170,.9)','rgba(255,200,120,.85)','rgba(255,255,255,.9)']),
+      chord:[123.47,155.56,196], wave:'triangle', cutoff:900}
+  ];
+  const LAST=WORLDS.length-1;
+
+  let stars=[], blobs=[], bridge=[];
+  function rgba(c,a){return 'rgba('+(c[0]|0)+','+(c[1]|0)+','+(c[2]|0)+','+a+')';}
+  function build(){
+    stars=[]; blobs=[]; bridge=[]; const R=Math.min(w,h);
+    WORLDS.forEach((W,wi)=>{
+      const N=reduce?200:760;
+      for(let i=0;i<N;i++){
+        let x,y,ang=0,rad=0;
+        if(W.shape==='river'){const t=Math.random();x=(t-0.5)*R*2.2;y=(Math.random()*2-1)*R*0.5+Math.sin(t*7)*R*0.18;}
+        else if(W.shape==='ball'){ang=Math.random()*6.28;rad=Math.pow(Math.random(),0.5)*R*0.7;x=Math.cos(ang)*rad;y=Math.sin(ang)*rad;}
+        else if(W.shape==='spiral'){const a=Math.random()*14;rad=a/14*R*0.82;ang=a;x=Math.cos(a)*rad;y=Math.sin(a)*rad*0.72;}
+        else if(W.shape==='cloud'){const c=Math.floor(Math.random()*6);x=(Math.random()*2-1)*R*1.0+Math.cos(c)*R*0.35;y=(Math.random()*2-1)*R*0.8+Math.sin(c*2)*R*0.25;ang=Math.atan2(y,x);rad=Math.hypot(x,y);}
+        else {const tt=Math.random()*6.283;const hx=16*Math.pow(Math.sin(tt),3);const hy=13*Math.cos(tt)-5*Math.cos(2*tt)-2*Math.cos(3*tt)-Math.cos(4*tt);const sc=R*0.05*(0.6+Math.random()*0.5);x=hx*sc+(Math.random()*2-1)*R*0.05;y=-hy*sc+(Math.random()*2-1)*R*0.05;ang=Math.atan2(y,x);rad=Math.hypot(x,y);}
+        stars.push({lx:x,ly:y,ang,rad,motion:W.motion,wi,wx:W.wx+x,wy:W.wy+y,wz:W.wz+(Math.random()*2-1)*900,
+          ph:Math.random()*6.28,tw:0.4+Math.random()*1.0,sp:(0.1+Math.random()*0.5)*(Math.random()<.5?-1:1),
+          si:Math.floor(Math.random()*W.pal.length),dr:0.4+Math.random()*0.9,ppx:0,ppy:0,seen:false});
+      }
+      for(let b=0;b<5;b++) blobs.push({wx:W.wx+(Math.random()*2-1)*R*0.5,wy:W.wy+(Math.random()*2-1)*R*0.4,
+        wz:W.wz+(Math.random()*2-1)*700,c:W.neb,ph:Math.random()*6.28,r:.3+Math.random()*.25,a:0.06});
+    });
+    for(let i=0;i<LAST;i++){const A=WORLDS[i],B=WORLDS[i+1],STEPS=reduce?7:13;
+      for(let s=1;s<STEPS;s++){const e=s/STEPS;
+        const bx=A.wx+(B.wx-A.wx)*e+(Math.random()*2-1)*R*0.5, by=A.wy+(B.wy-A.wy)*e+(Math.random()*2-1)*R*0.45, bz=A.wz+(B.wz-A.wz)*e+(Math.random()*2-1)*200;
+        const c=[A.neb[0]+(B.neb[0]-A.neb[0])*e,A.neb[1]+(B.neb[1]-A.neb[1])*e,A.neb[2]+(B.neb[2]-A.neb[2])*e];
+        bridge.push({wx:bx,wy:by,wz:bz,c,ph:Math.random()*6.28,r:.42+Math.random()*.32,a:0.030+0.022*Math.sin(e*Math.PI)});
+        for(let d=0;d<6;d++) stars.push({lx:0,ly:0,ang:0,rad:0,motion:'dust',wi:-1,
+          wx:bx+(Math.random()*2-1)*R*0.6,wy:by+(Math.random()*2-1)*R*0.5,wz:bz+(Math.random()*2-1)*260,
+          ph:Math.random()*6.28,tw:0.2+Math.random()*0.5,sp:0,si:0,dr:0.5+Math.random()*0.7,ppx:0,ppy:0,seen:false,dim:0.4+Math.random()*0.5});
+      }
+    }
+  }
+  build();
+  const dustSprite=glow('rgba(200,210,255,.7)');
+
+  let mx=0,my=0,tmx=0,tmy=0;
+  addEventListener('pointermove',e=>{tmx=e.clientX/w-.5;tmy=e.clientY/h-.5;},{passive:true});
+  addEventListener('touchmove',e=>{const p=e.touches[0];tmx=p.clientX/w-.5;tmy=p.clientY/h-.5;},{passive:true});
+
+  const scenes=[...document.querySelectorAll('.scene')], pbar=document.getElementById('pbar'), cue=document.getElementById('cue');
+  const warpEl=document.getElementById('warp'), dotsWrap=document.getElementById('dots');
+  WORLDS.forEach(()=>dotsWrap.appendChild(document.createElement('i')));
+  const dots=[...dotsWrap.children];
+
+  const targetP=()=>{const m=document.body.offsetHeight-innerHeight;return Math.min(1,Math.max(0,scrollY/Math.max(1,m)));};
+  let smooth=0,t=0,prevSmooth=0,warp=0;
+  const FOCAL=460, MAXZ=2900;
+  function camAt(p){const f=p*LAST,i=Math.min(LAST,Math.floor(f)),fr=f-i,j=Math.min(LAST,i+1),e=fr*fr*(3-2*fr);
+    const A=WORLDS[i],B=WORLDS[j];return {x:A.wx+(B.wx-A.wx)*e,y:A.wy+(B.wy-A.wy)*e,z:A.wz+(B.wz-A.wz)*e};}
+  function nearStation(p){let b=1;for(let i=0;i<WORLDS.length;i++)b=Math.min(b,Math.abs(p-i/LAST));return b;}
+  function livePos(s,calm){let x=s.lx,y=s.ly;
+    if(s.motion==='flow'){x+=Math.sin(t*0.3+s.ph)*40*calm;y+=Math.sin(t*0.5+s.ph+s.lx*0.002)*22*calm;}
+    else if(s.motion==='orbit'){const a=s.ang+t*s.sp*0.15;x=Math.cos(a)*s.rad;y=Math.sin(a)*s.rad;}
+    else if(s.motion==='spin'){const a=s.ang+t*0.12;x=Math.cos(a)*s.rad;y=Math.sin(a)*s.rad*0.72;}
+    else if(s.motion==='jitter'){x+=Math.sin(t*1.1+s.ph)*18*calm;y+=Math.cos(t*0.9+s.ph)*18*calm;}
+    else if(s.motion==='pulse'){const p=1+0.12*Math.sin(t*1.4+s.ph)*calm;x=s.lx*p;y=s.ly*p;}
+    return [x,y];}
+  function drawNeb(b,cam,camMX,camMY){
+    const dz=b.wz-cam.z; if(dz<80||dz>MAXZ) return;
+    const k=FOCAL/dz, px=cx+(b.wx-cam.x)*k+camMX*0.3, py=cy+(b.wy-cam.y)*k+camMY*0.3, r=b.r*Math.max(w,h)*k*2.2;
+    if(px<-r||px>w+r||py<-r||py>h+r) return;
+    const fade=Math.min(1,(MAXZ-dz)/MAXZ)*Math.min(1,dz/600)*(1-warp*0.35);
+    const g=ctx.createRadialGradient(px,py,0,px,py,Math.max(1,r));
+    g.addColorStop(0,rgba(b.c,b.a*fade));g.addColorStop(1,rgba(b.c,0));
+    ctx.fillStyle=g;ctx.beginPath();ctx.arc(px,py,Math.max(1,r),0,7);ctx.fill();
+  }
+
+  // ===================== SOUND (Web Audio, synth, OFF by default) =====================
+  let A=null,master=null,filt=null,voices=[],noiseGain=null,on=false,curW=-1;
+  const sndBtn=document.getElementById('snd');
+  function initAudio(){
+    A=new (window.AudioContext||window.webkitAudioContext)();
+    master=A.createGain(); master.gain.value=0; master.connect(A.destination);
+    // chord voices: 3 oscillators through a shared lowpass (timbre per world)
+    filt=A.createBiquadFilter(); filt.type='lowpass'; filt.frequency.value=700; filt.Q.value=3; filt.connect(master);
+    for(let i=0;i<3;i++){const o=A.createOscillator();o.type='sine';o.frequency.value=110;
+      const g=A.createGain();g.gain.value=0.22;o.connect(g);g.connect(filt);o.start();voices.push({o,g});}
+    // slow LFO breathing the filter
+    const lfo=A.createOscillator();lfo.frequency.value=0.06;const lg=A.createGain();lg.gain.value=140;lfo.connect(lg);lg.connect(filt.frequency);lfo.start();
+    // warp "쉬익" — filtered white noise, gain follows warp
+    const buf=A.createBuffer(1,A.sampleRate*2,A.sampleRate),d=buf.getChannelData(0);
+    for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1;
+    const noise=A.createBufferSource();noise.buffer=buf;noise.loop=true;
+    const nf=A.createBiquadFilter();nf.type='bandpass';nf.frequency.value=1200;nf.Q.value=0.7;
+    noiseGain=A.createGain();noiseGain.gain.value=0;
+    noise.connect(nf);nf.connect(noiseGain);noiseGain.connect(master);noise.start();
+    window.__noiseFilt=nf;
+  }
+  function applyWorld(wi){
+    if(!A||wi<0||wi===curW) return; curW=wi; const W=WORLDS[wi];
+    const now=A.currentTime;
+    voices.forEach((v,i)=>{ v.o.type=W.wave; v.o.frequency.setTargetAtTime(W.chord[i], now, 0.5); });
+    filt.frequency.setTargetAtTime(W.cutoff, now, 0.6);
+  }
+  sndBtn.onclick=()=>{
+    if(!A) initAudio();
+    if(!on){ A.resume(); master.gain.setTargetAtTime(0.16,A.currentTime,0.7); on=true; sndBtn.textContent='Sound · On'; sndBtn.classList.add('on');
+      curW=-1; applyWorld(Math.round(smooth*LAST)); }
+    else { master.gain.setTargetAtTime(0.0001,A.currentTime,0.3); setTimeout(()=>A&&A.suspend(),420); on=false; sndBtn.textContent='Sound · Off'; sndBtn.classList.remove('on'); }
+  };
+  // ===================================================================================
+
+  function frame(){
+    t+=0.016;
+    smooth+=(targetP()-smooth)*0.06;
+    mx+=(tmx-mx)*0.05; my+=(tmy-my)*0.05;
+    if(smooth>0.02&&cue) cue.style.opacity='0';
+    const vel=Math.abs(smooth-prevSmooth); prevSmooth=smooth;
+    warp += (Math.min(1,vel*240)*Math.min(1,nearStation(smooth)/0.10) - warp)*0.12;
+    const calm=1-Math.min(1,warp*1.3);
+    const cam=camAt(smooth), camMX=mx*230, camMY=my*230;
+
+    // sound: switch chord on arrival; rising whoosh + pitch lift during warp
+    if(A&&on){
+      const active=Math.round(smooth*LAST); applyWorld(active);
+      noiseGain.gain.setTargetAtTime(warp*0.10, A.currentTime, 0.08);
+      if(window.__noiseFilt) window.__noiseFilt.frequency.setTargetAtTime(700+warp*3200, A.currentTime, 0.1); // 상승음
+      filt.frequency.setTargetAtTime((WORLDS[curW]?WORLDS[curW].cutoff:700)*(1+warp*1.6), A.currentTime, 0.1);
+    }
+
+    const trail=Math.max(0.18,0.85-warp*0.7);
+    ctx.globalCompositeOperation='source-over'; ctx.fillStyle='rgba(1,2,10,'+trail+')'; ctx.fillRect(0,0,w,h);
+    ctx.globalCompositeOperation='lighter';
+    if(warp>0.04){const cr=Math.min(w,h)*(0.12+warp*0.4);const g=ctx.createRadialGradient(cx,cy,0,cx,cy,cr);
+      g.addColorStop(0,'rgba(150,190,255,'+(warp*0.10)+')');g.addColorStop(1,'rgba(150,190,255,0)');
+      ctx.fillStyle=g;ctx.beginPath();ctx.arc(cx,cy,cr,0,7);ctx.fill();}
+
+    for(const b of bridge) drawNeb(b,cam,camMX,camMY);
+    for(const b of blobs)  drawNeb(b,cam,camMX,camMY);
+
+    for(const s of stars){
+      const dz=s.wz-cam.z; if(dz<60||dz>MAXZ){s.seen=false;continue;}
+      const k=FOCAL/dz; let px,py,depth=1-dz/MAXZ;
+      if(s.motion==='dust'){
+        px=cx+(s.wx-cam.x)*k+camMX*s.dr*0.4+Math.sin(t*0.2+s.ph)*6;
+        py=cy+(s.wy-cam.y)*k+camMY*s.dr*0.4+Math.cos(t*0.25+s.ph)*6;
+        if(px<-40||px>w+40||py<-40||py>h+40){s.seen=false;continue;}
+        const sz=(1.0+depth*3.0)*s.dim;ctx.globalAlpha=Math.min(1,depth*0.7)*s.dim*Math.min(1,dz/360);
+        ctx.drawImage(dustSprite,px-sz/2,py-sz/2,sz,sz);ctx.globalAlpha=1;s.ppx=px;s.ppy=py;s.seen=true;continue;
+      }
+      const [lx,ly]=livePos(s,calm);
+      px=cx+((s.wx-s.lx+lx)-cam.x)*k+camMX*s.dr*0.4; py=cy+((s.wy-s.ly+ly)-cam.y)*k+camMY*s.dr*0.4;
+      if(px<-80||px>w+80||py<-80||py>h+80){s.seen=false;continue;}
+      const tw=0.5+0.5*Math.sin(t*s.tw+s.ph), sz=(1.0+depth*7.5)*(0.7+tw*0.5);
+      if(warp>0.06&&s.seen){ctx.strokeStyle=WORLDS[s.wi].streak+(Math.min(1,depth*1.2)*warp*0.9)+')';
+        ctx.lineWidth=Math.max(0.6,sz*0.5);ctx.lineCap='round';ctx.beginPath();ctx.moveTo(s.ppx,s.ppy);ctx.lineTo(px,py);ctx.stroke();}
+      ctx.globalAlpha=Math.min(1,depth*1.15*tw)*Math.min(1,dz/360);
+      ctx.drawImage(WORLDS[s.wi].pal[s.si],px-sz/2,py-sz/2,sz,sz);ctx.globalAlpha=1;s.ppx=px;s.ppy=py;s.seen=true;
+    }
+
+    const active=Math.round(smooth*LAST);
+    scenes.forEach((sc)=>{const idx=+sc.dataset.i,st=idx/LAST;
+      const o=Math.max(0,1-Math.abs(smooth-st)/0.10)*(1-Math.min(1,warp*1.6));
+      sc.classList.toggle('on',o>0.05);sc.style.opacity=o;});
+    dots.forEach((d,i)=>d.classList.toggle('on',i===active));
+    warpEl.textContent = warp>0.15 ? ('Warp · ×'+(1+warp*8).toFixed(1)) : 'Warp · idle';
+    warpEl.classList.toggle('on',warp>0.15);
+    pbar.style.width=(smooth*100)+'%';
+    requestAnimationFrame(frame);
+  }
+  if(!reduce) requestAnimationFrame(frame);
+  else { ctx.globalCompositeOperation='lighter'; const cam=camAt(0);
+    for(const b of bridge) drawNeb(b,cam,0,0); for(const b of blobs) drawNeb(b,cam,0,0);
+    for(const s of stars){if(s.motion==='dust')continue;const dz=s.wz-cam.z;if(dz<60||dz>MAXZ)continue;const k=FOCAL/dz,px=cx+(s.wx-cam.x)*k,py=cy+(s.wy-cam.y)*k,d=1-dz/MAXZ;
+      if(px<0||px>w||py<0||py>h)continue;const sz=1+d*6;ctx.globalAlpha=d;ctx.drawImage(WORLDS[s.wi].pal[s.si],px-sz/2,py-sz/2,sz,sz);}
+    ctx.globalAlpha=1;scenes[0].classList.add('on');dots[0].classList.add('on'); }
+})();
+</script>
+</body>
+</html>
